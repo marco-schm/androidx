@@ -88,11 +88,7 @@ internal class SavedStateCodecAndroidTest : RobolectricTest() {
 
     @Test
     fun bundle() {
-        @Suppress(
-            "SERIALIZER_TYPE_INCOMPATIBLE"
-        ) // The lint warning does not show up for external users.
-        @Serializable
-        class MyClass(@Serializable(with = SavedStateSerializer::class) val s: Bundle)
+        @Serializable class MyClass(@Serializable(with = SavedStateSerializer::class) val s: Bundle)
         MyClass(
                 @Suppress("DEPRECATION") // bundleOf is deprecated
                 bundleOf(
