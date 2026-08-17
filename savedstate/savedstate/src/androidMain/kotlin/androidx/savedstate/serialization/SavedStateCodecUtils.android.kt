@@ -74,3 +74,9 @@ internal val polymorphicSparseParcelableArrayDescriptor =
     SparseArraySerializer(PolymorphicSerializer(Parcelable::class)).descriptor
 internal val nullablePolymorphicSparseParcelableArrayDescriptor =
     SparseArraySerializer(PolymorphicSerializer(Parcelable::class).nullable).descriptor
+
+// All three `SparseArray` descriptors above are the descriptor of the same generic
+// `SparseArraySurrogate` class, so a single serial name identifies all of them. Used by the
+// `kind` pre-filter in the encoder and decoder to reject unrelated `StructureKind.CLASS`
+// descriptors without walking the whole dispatch chain.
+internal val sparseArraySurrogateSerialName = sparseParcelableArrayDescriptor.serialName

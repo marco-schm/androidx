@@ -29,7 +29,9 @@ import java.util.Arrays
 import kotlin.reflect.KClass
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.descriptors.PolymorphicKind
 import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.StructureKind
 import kotlinx.serialization.encoding.AbstractDecoder
 import kotlinx.serialization.encoding.CompositeDecoder
 import kotlinx.serialization.modules.EmptySerializersModule
@@ -39,7 +41,18 @@ import kotlinx.serialization.modules.SerializersModule
 internal actual fun <T> SavedStateDecoder.decodeFormatSpecificTypesOnPlatform(
     strategy: DeserializationStrategy<T>
 ): T? {
-    return when (strategy.descriptor) {
+    val descriptor = strategy.descriptor
+    // See `encodeFormatSpecificTypesOnPlatform` for why this pre-filter is here: it keeps the
+    // linear chain of structural `SerialDescriptor.equals` calls below off the hot path for
+    // values that cannot match any of them.
+    when (descriptor.kind) {
+        PolymorphicKind.OPEN,
+        StructureKind.LIST -> {}
+        StructureKind.CLASS ->
+            if (descriptor.serialName != sparseArraySurrogateSerialName) return null
+        else -> return null
+    }
+    return when (descriptor) {
         polymorphicCharSequenceDescriptor -> CharSequenceSerializer.deserialize(this)
         polymorphicParcelableDescriptor -> DefaultParcelableSerializer.deserialize(this)
         polymorphicJavaSerializableDescriptor -> DefaultJavaSerializableSerializer.deserialize(this)

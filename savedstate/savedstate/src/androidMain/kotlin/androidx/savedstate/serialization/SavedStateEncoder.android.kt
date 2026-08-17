@@ -29,13 +29,36 @@ import androidx.savedstate.serialization.serializers.ParcelableListSerializer
 import androidx.savedstate.serialization.serializers.SparseParcelableArraySerializer
 import java.io.Serializable as JavaSerializable
 import kotlinx.serialization.SerializationStrategy
+import kotlinx.serialization.descriptors.PolymorphicKind
+import kotlinx.serialization.descriptors.StructureKind
 
 @Suppress("UNCHECKED_CAST")
 internal actual fun <T> SavedStateEncoder.encodeFormatSpecificTypesOnPlatform(
     strategy: SerializationStrategy<T>,
     value: T,
 ): Boolean {
-    when (strategy.descriptor) {
+    val descriptor = strategy.descriptor
+    // This function runs for every value passed to `encodeSerializableValue`, and `when` over a
+    // descriptor is a linear chain of structural `SerialDescriptor.equals` calls. For list-like
+    // descriptors that comparison recurses into the element descriptor before it reaches the cheap
+    // `serialName` check, so a value that matches nothing still pays for the whole chain.
+    //
+    // Every descriptor handled below is either polymorphic (`PolymorphicKind.OPEN`), an
+    // array/list (`StructureKind.LIST`), or the `SparseArray` surrogate (`StructureKind.CLASS`
+    // with a known serial name). Filtering on `kind` first lets everything else - notably every
+    // user `@Serializable` class - bail out after a single comparison.
+    //
+    // Keep in sync with the descriptors below when adding a new one; the round-trip cases in
+    // `SavedStateCodecAndroidTest.canUseBuiltInSerializersAutomatically` cover all of them, so a
+    // descriptor of an unlisted kind fails there rather than silently falling back.
+    when (descriptor.kind) {
+        PolymorphicKind.OPEN,
+        StructureKind.LIST -> {}
+        StructureKind.CLASS ->
+            if (descriptor.serialName != sparseArraySurrogateSerialName) return false
+        else -> return false
+    }
+    when (descriptor) {
         polymorphicCharSequenceDescriptor ->
             CharSequenceSerializer.serialize(this, value as CharSequence)
         polymorphicParcelableDescriptor ->
